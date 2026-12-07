@@ -1,0 +1,15 @@
+# Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+dist/
+
+# Local personal config (contains user whitelist IP & local paths)
+config.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

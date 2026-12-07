@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Guard</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #161f32;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --blue: #3b82f6;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(600px 300px at 50% -80px, rgba(59, 130, 246, 0.12), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 18px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(22, 31, 50, 0.72), rgba(17, 24, 39, 0.92));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Hero Status Card */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 20px 22px;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.9;
+      transition: background 0.35s ease;
+    }
+    .hero.SAFE::before {
+      background: radial-gradient(420px 140px at 0% 0%, rgba(34, 197, 94, 0.16), transparent 70%);
+    }
+    .hero.WARN::before {
+      background: radial-gradient(420px 140px at 0% 0%, rgba(245, 158, 11, 0.18), transparent 70%);
+    }
+    .hero.DANGER::before {
+      background: radial-gradient(420px 140px at 0% 0%, rgba(239, 68, 68, 0.22), transparent 70%);
+    }
+
+    .hero-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .pulse-ring {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--dim);
+      transition: all 0.25s ease;
+    }
+    .dot.SAFE { background: var(--green); box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2), 0 0 14px var(--green); }
+    .dot.WARN { background: var(--amber); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2), 0 0 14px var(--amber); }
+    .dot.DANGER { background: var(--red); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.24), 0 0 16px var(--red); }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .ip-pill {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      position: relative;
+      z-index: 1;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .badge.SAFE { background: var(--green-soft); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .badge.WARN { background: var(--amber-soft); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.32); }
+    .badge.DANGER { background: var(--red-soft); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .meta-time {
+      font-size: 11.5px;
+      color: var(--dim);
+      font-family: ui-monospace, Consolas, monospace;
+    }
+
+    /* Action Bar */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+    button svg { width: 15px; height: 15px; flex-shrink: 0; }
+    button:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background: #1e293b;
+      transform: translateY(-1px);
+    }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button.btn-launch {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
+    }
+    button.btn-launch:hover:not(:disabled) {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.35);
+    }
+    button.btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #fff;
+    }
+    button.btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #60a5fa, #3b82f6);
+    }
+    .spin { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Diagnostic 2-column Grid */
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .issues-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .issues-grid { grid-template-columns: 1fr; }
+    }
+    .issue-item {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: border-color 0.2s ease;
+    }
+    .issue-item.ok { border-left: 3px solid var(--green); }
+    .issue-item.warn { border-left: 3px solid var(--amber); background: rgba(245, 158, 11, 0.06); }
+    .issue-item.danger { border-left: 3px solid var(--red); background: rgba(239, 68, 68, 0.08); }
+
+    .issue-ic {
+      width: 18px;
+      height: 18px;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+    .issue-item.ok .issue-ic { color: var(--green); }
+    .issue-item.warn .issue-ic { color: var(--amber); }
+    .issue-item.danger .issue-ic { color: var(--red); }
+
+    .issue-body { min-width: 0; flex: 1; }
+    .issue-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .issue-detail {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+
+    /* Settings Card */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 640px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .input-wrap {
+      display: flex;
+      gap: 6px;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: rgba(9, 13, 22, 0.75);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type="text"]:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+    .btn-ghost {
+      padding: 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: transparent;
+    }
+
+    .settings-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Modern Switch Toggle */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: 0.2s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s ease;
+    }
+    .switch input:checked + .slider { background: var(--green); }
+    .switch input:checked + .slider::before { transform: translateX(16px); }
+    .switch-text { font-size: 13px; color: var(--text); }
+    .switch-text small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 99;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Hero Status -->
+    <div id="hero" class="card hero">
+      <div class="hero-left">
+        <div class="pulse-ring">
+          <div id="dot" class="dot"></div>
+        </div>
+        <div>
+          <div class="title-row">
+            <h1>Claude Guard</h1>
+            <span id="ipPill" class="ip-pill">检测中...</span>
+          </div>
+          <div id="summary" class="sub">正在拉取环境体检数据...</div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <span id="badge" class="badge">检测中</span>
+        <span id="time" class="meta-time">--:--:--</span>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="actions">
+      <button class="btn-launch" onclick="act('/api/launch/claude', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        安全启动 Claude Desktop
+      </button>
+      <button id="btnCheck" class="btn-primary" onclick="runCheck()">
+        <svg id="icCheck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        立即体检
+      </button>
+      <button onclick="act('/api/whitelist/lock-current', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        锁定当前 IP
+      </button>
+      <button onclick="act('/api/tz/align', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        对齐节点时区
+      </button>
+      <button onclick="act('/api/tz/restore', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        恢复北京时间
+      </button>
+    </div>
+
+    <!-- Diagnostics Grid -->
+    <div class="card">
+      <div class="section-title">环境检测项</div>
+      <div id="issues" class="issues-grid"></div>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <div class="section-title">守护配置</div>
+      <div class="form-row">
+        <div class="field">
+          <label>白名单 IP（留空则不锁死）</label>
+          <div class="input-wrap">
+            <input type="text" id="cfgIP" placeholder="例如 66.92.50.148" />
+            <button class="btn-ghost" title="清空白名单" onclick="document.getElementById('cfgIP').value=''">清空</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Claude Desktop 路径</label>
+          <input type="text" id="cfgPath" placeholder="claude.exe 完整路径" />
+        </div>
+      </div>
+      <div class="settings-foot">
+        <label class="switch-wrap">
+          <span class="switch">
+            <input type="checkbox" id="cfgWatchdog" />
+            <span class="slider"></span>
+          </span>
+          <span class="switch-text">后台熔断守护<small>高危自动强关 claude.exe</small></span>
+        </label>
+        <button class="btn-primary" onclick="saveCfg(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          保存并重检
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let loaded = false;
+    let toastTimer = null;
+
+    const ICONS = {
+      ok: `<svg class="issue-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+      warn: `<svg class="issue-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      danger: `<svg class="issue-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
+    };
+
+    function toast(msg, err) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.borderColor = err ? 'rgba(239,68,68,.55)' : 'rgba(34,197,94,.5)';
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function render(r) {
+      if (!r) return;
+      document.getElementById('hero').className = 'card hero ' + r.status;
+      document.getElementById('dot').className = 'dot ' + r.status;
+
+      const b = document.getElementById('badge');
+      b.className = 'badge ' + r.status;
+      b.textContent = r.status === 'SAFE' ? '安全放行' : (r.status === 'WARN' ? '存在提醒' : '高危拦截');
+
+      const d = r.direct_ip || {};
+      const p = r.proxy_ip || {};
+      const ip = d.ip || p.ip || '无出口';
+      const cc = d.country_code || p.country_code || '';
+      const colo = (r.claude_trace && r.claude_trace.colo) ? ` · CF ${r.claude_trace.colo}` : '';
+      document.getElementById('ipPill').textContent = cc ? `${ip} · ${cc}${colo}` : ip;
+
+      document.getElementById('summary').textContent = r.summary;
+      document.getElementById('time').textContent = '更新于 ' + (r.checked_at || '--:--:--');
+
+      const box = document.getElementById('issues');
+      box.innerHTML = (r.issues || []).map(i => `
+        <div class="issue-item ${i.level}">
+          ${ICONS[i.level] || ICONS.ok}
+          <div class="issue-body">
+            <div class="issue-title">${i.title}</div>
+            <div class="issue-detail">${i.detail}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function load() {
+      try {
+        const data = await (await fetch('/api/status')).json();
+        render(data.report);
+        if (!loaded && data.config) {
+          document.getElementById('cfgIP').value = data.config.allowed_ip || '';
+          document.getElementById('cfgPath').value = data.config.claude_desktop_path || '';
+          document.getElementById('cfgWatchdog').checked = !!data.config.watchdog_enabled;
+          loaded = true;
+        }
+      } catch (_) {}
+    }
+
+    async function runCheck() {
+      const btn = document.getElementById('btnCheck');
+      const ic = document.getElementById('icCheck');
+      btn.disabled = true;
+      ic.classList.add('spin');
+      try {
+        const data = await (await fetch('/api/check', { method: 'POST' })).json();
+        render(data.report);
+        toast(data.report.summary, data.report.status === 'DANGER');
+      } catch (e) {
+        toast('体检请求失败', true);
+      } finally {
+        btn.disabled = false;
+        ic.classList.remove('spin');
+      }
+    }
+
+    async function act(url, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(url, { method: 'POST' });
+        const data = await res.json();
+        toast(res.ok ? data.message : (data.error || '操作失败'), !res.ok);
+        loaded = false;
+        setTimeout(load, 600);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveCfg(btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            allowed_ip: document.getElementById('cfgIP').value.trim(),
+            claude_desktop_path: document.getElementById('cfgPath').value.trim(),
+            watchdog_enabled: document.getElementById('cfgWatchdog').checked,
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          render(data.report);
+          toast('配置已保存并完成重检');
+        } else {
+          toast(data.error || '保存失败', true);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    load();
+    setInterval(load, 8000);
+  </script>
+</body>
+</html>
