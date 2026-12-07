@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"claude-guard/internal/checker"
 	"claude-guard/internal/config"
@@ -23,7 +25,6 @@ func main() {
 
 	exePath, _ := os.Executable()
 	cfgPath := filepath.Join(filepath.Dir(exePath), "config.json")
-	// When running via `go run`, store config.json in working directory
 	if wd, err := os.Getwd(); err == nil {
 		if _, err := os.Stat(filepath.Join(wd, "go.mod")); err == nil {
 			cfgPath = filepath.Join(wd, "config.json")
@@ -46,15 +47,34 @@ func main() {
 		return
 	}
 
+	// Single-instance check: if already running, just open the existing dashboard and exit.
+	webURL := fmt.Sprintf("http://127.0.0.1:%d", cfgMgr.Get().WebPort)
+	if isAlreadyRunning(webURL) {
+		if !*silent {
+			_ = launcher.OpenURL(webURL)
+		}
+		return
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	app := guard.New(cfgMgr)
-	_, webURL := server.Start(ctx, app, cfgMgr.Get().WebPort)
+	app := guard.New(cfgMgr, exePath)
+	_, webURL = server.Start(ctx, app, cfgMgr.Get().WebPort)
 
 	if !*silent {
 		_ = launcher.OpenURL(webURL)
 	}
 
 	tray.Run(ctx, cancel, app, webURL)
+}
+
+func isAlreadyRunning(webURL string) bool {
+	client := &http.Client{Timeout: 400 * time.Millisecond}
+	resp, err := client.Get(webURL + "/api/ping")
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }

@@ -32,27 +32,20 @@
   - 同时兼容 **Microsoft Store / MSIX 版（`shell:AppsFolder\...`）** 与传统 `.exe` 安装路径
 - **一键时区对齐 / 恢复北京时间**
   - 一键将 Windows 时区对齐到当前出口节点所在地区，不用时一键恢复北京时间（`China Standard Time`）
+- **无感守护体验**
+  - **单实例防重复启动**：后台已在运行时再次双击，直接唤起本地控制面板
+  - **Windows 系统通知**：触发高危告警或自动熔断关闭 `claude.exe` 时，右下角立即弹出系统通知
+  - **一键开机静默自启**：支持通过当前用户注册表开启/关闭开机静默运行（无需管理员权限）
 - **单屏极简本地控制面板**
   - 内嵌于二进制中（`//go:embed`），仅监听 `127.0.0.1:18999`，断网也可正常打开
 
-## 架构概览
-
-```text
-claude-guard/
-├── main.go                    # 程序入口（支持 --check 单次体检 / --silent 静默启动）
-└── internal/
-    ├── checker/checker.go     # 并发体检引擎（claude.ai trace / ip-api / 双通道 / IPv6 / 进程）
-    ├── config/config.go       # config.json 读写与 Claude Desktop 路径自动探测（含 MSIX）
-    ├── guard/guard.go         # 状态中枢与 30s Fail-Closed 后台熔断守护
-    ├── launcher/launcher.go   # 安全启动 Claude Desktop 与 taskkill 熔断
-    ├── tz/tz.go               # IANA → Windows 时区映射与 tzutil 切换
-    ├── tray/                  # Windows 系统托盘菜单与内存动态生成状态图标
-    └── server/                # 127.0.0.1:18999 本地 HTTP 服务与内嵌单文件 WebUI
-```
-
 ## 快速开始
 
-### 1. 从源码编译（Windows）
+### 方式一：直接下载（推荐）
+
+前往 [Releases](https://github.com/maile456/claude-guard/releases) 页面下载最新编译好的 `claude-guard.exe`，双击即可运行（无需安装 Go 或任何依赖）。
+
+### 方式二：从源码编译（Windows）
 
 需要 Go 1.25+：
 

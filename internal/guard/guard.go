@@ -10,19 +10,25 @@ import (
 	"claude-guard/internal/config"
 	"claude-guard/internal/launcher"
 	"claude-guard/internal/tz"
+	"claude-guard/internal/winutil"
 )
 
 type App struct {
-	CfgMgr *config.Manager
+	CfgMgr  *config.Manager
+	ExePath string
 
-	mu       sync.RWMutex
-	report   checker.Report
-	hasCheck bool
-	onUpdate func(checker.Report)
+	mu         sync.RWMutex
+	report     checker.Report
+	hasCheck   bool
+	prevStatus checker.Status
+	onUpdate   func(checker.Report)
 }
 
-func New(cfgMgr *config.Manager) *App {
-	return &App{CfgMgr: cfgMgr}
+func New(cfgMgr *config.Manager, exePath string) *App {
+	return &App{
+		CfgMgr:  cfgMgr,
+		ExePath: exePath,
+	}
 }
 
 func (a *App) SetOnUpdate(fn func(checker.Report)) {
@@ -42,13 +48,20 @@ func (a *App) CheckNow(ctx context.Context) checker.Report {
 	rep := checker.Run(ctx, cfg)
 
 	a.mu.Lock()
+	prev := a.prevStatus
+	hadPrev := a.hasCheck
 	a.report = rep
 	a.hasCheck = true
+	a.prevStatus = rep.Status
 	cb := a.onUpdate
 	a.mu.Unlock()
 
 	if cfg.WatchdogEnabled && rep.Status == checker.StatusDanger && rep.ClaudeRunning {
-		_ = launcher.KillClaudeDesktop()
+		if err := launcher.KillClaudeDesktop(); err == nil {
+			winutil.Notify("Claude Guard 熔断拦截", rep.Summary+"，已自动关闭 Claude Desktop。", true)
+		}
+	} else if hadPrev && prev != checker.StatusDanger && rep.Status == checker.StatusDanger {
+		winutil.Notify("Claude Guard 高危告警", rep.Summary, true)
 	}
 
 	if cb != nil {
@@ -119,5 +132,17 @@ func (a *App) RestoreBeijingTZ() error {
 
 func (a *App) LaunchClaude() error {
 	rep := a.CheckNow(context.Background())
-	return launcher.LaunchClaudeDesktop(a.CfgMgr.Get(), rep)
+	err := launcher.LaunchClaudeDesktop(a.CfgMgr.Get(), rep)
+	if err != nil {
+		winutil.Notify("Claude Guard 启动已拦截", err.Error(), true)
+	}
+	return err
+}
+
+func (a *App) IsAutoStartEnabled() bool {
+	return winutil.IsAutoStartEnabled()
+}
+
+func (a *App) SetAutoStart(enable bool) error {
+	return winutil.SetAutoStart(enable, a.ExePath)
 }

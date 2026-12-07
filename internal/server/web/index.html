@@ -460,13 +460,22 @@
         </div>
       </div>
       <div class="settings-foot">
-        <label class="switch-wrap">
-          <span class="switch">
-            <input type="checkbox" id="cfgWatchdog" />
-            <span class="slider"></span>
-          </span>
-          <span class="switch-text">后台熔断守护<small>高危自动强关 claude.exe</small></span>
-        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;">
+          <label class="switch-wrap">
+            <span class="switch">
+              <input type="checkbox" id="cfgWatchdog" />
+              <span class="slider"></span>
+            </span>
+            <span class="switch-text">后台熔断守护<small>高危自动强关 claude.exe</small></span>
+          </label>
+          <label class="switch-wrap">
+            <span class="switch">
+              <input type="checkbox" id="cfgAutoStart" onchange="toggleAutoStart(this)" />
+              <span class="slider"></span>
+            </span>
+            <span class="switch-text">开机静默自启</span>
+          </label>
+        </div>
         <button class="btn-primary" onclick="saveCfg(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
           保存并重检
@@ -535,6 +544,7 @@
           document.getElementById('cfgIP').value = data.config.allowed_ip || '';
           document.getElementById('cfgPath').value = data.config.claude_desktop_path || '';
           document.getElementById('cfgWatchdog').checked = !!data.config.watchdog_enabled;
+          document.getElementById('cfgAutoStart').checked = !!data.auto_start;
           loaded = true;
         }
       } catch (_) {}
@@ -567,6 +577,21 @@
         setTimeout(load, 600);
       } finally {
         if (btn) btn.disabled = false;
+      }
+    }
+
+    async function toggleAutoStart(el) {
+      const res = await fetch('/api/autostart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: el.checked })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        el.checked = !el.checked;
+        toast(data.error || '设置失败', true);
+      } else {
+        toast(data.message);
       }
     }
 

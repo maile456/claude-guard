@@ -33,6 +33,8 @@ func Run(ctx context.Context, cancel context.CancelFunc, app *guard.App, webURL 
 		systray.AddSeparator()
 
 		mWatchdog := systray.AddMenuItemCheckbox("后台熔断守护", "高危自动强关 claude.exe", app.CfgMgr.Get().WatchdogEnabled)
+		mAutoStart := systray.AddMenuItemCheckbox("开机静默自启", "Windows 登录后自动在托盘运行", app.IsAutoStartEnabled())
+		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("退出", "退出程序")
 
 		app.SetOnUpdate(func(rep checker.Report) {
@@ -86,6 +88,15 @@ func Run(ctx context.Context, cancel context.CancelFunc, app *guard.App, webURL 
 						mWatchdog.Uncheck()
 					}
 					_ = app.CfgMgr.Update(func(c *config.Config) { c.WatchdogEnabled = enabled })
+				case <-mAutoStart.ClickedCh:
+					enabled := !mAutoStart.Checked()
+					if err := app.SetAutoStart(enabled); err == nil {
+						if enabled {
+							mAutoStart.Check()
+						} else {
+							mAutoStart.Uncheck()
+						}
+					}
 				case <-mQuit.ClickedCh:
 					cancel()
 					systray.Quit()

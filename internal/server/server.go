@@ -20,15 +20,39 @@ func Start(ctx context.Context, app *guard.App, port int) (*http.Server, string)
 	sub, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
+	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"app": "claude-guard"})
+	})
+
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		rep, ok := app.LatestReport()
 		if !ok {
 			rep = app.CheckNow(r.Context())
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"report": rep,
-			"config": app.CfgMgr.Get(),
+			"report":     rep,
+			"config":     app.CfgMgr.Get(),
+			"auto_start": app.IsAutoStartEnabled(),
 		})
+	})
+
+	mux.HandleFunc("/api/autostart", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := app.SetAutoStart(body.Enabled); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		msg := "已关闭开机自启"
+		if body.Enabled {
+			msg = "已开启开机静默自启"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": body.Enabled, "message": msg})
 	})
 
 	mux.HandleFunc("/api/check", func(w http.ResponseWriter, r *http.Request) {
